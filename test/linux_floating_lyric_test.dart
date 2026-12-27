@@ -68,8 +68,9 @@ void main() {
       'linux/runner/my_application.cc',
     ).readAsStringSync();
 
-    expect(runnerSource, contains('gtk_window_set_icon_from_file'));
-    expect(runnerSource, contains('gtk_window_set_default_icon_from_file'));
+    expect(runnerSource, contains('gdk_pixbuf_new_from_file_at_scale'));
+    expect(runnerSource, contains('gtk_window_set_icon(window, icon)'));
+    expect(runnerSource, contains('gtk_window_set_default_icon(icon)'));
     expect(runnerSource, contains('/proc/self/exe'));
     expect(runnerSource, contains('app_icon_opaque.png'));
     expect(runnerSource, contains('flutter_assets'));

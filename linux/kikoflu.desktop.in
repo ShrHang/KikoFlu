@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=KikoFlu
+GenericName=Audio Player
+GenericName[zh_CN]=音频播放器
+GenericName[ja]=オーディオプレーヤー
+Exec=kikoflu
+Icon=@APPLICATION_ID@
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+StartupNotify=true
+StartupWMClass=Com.meteor.kikoflu

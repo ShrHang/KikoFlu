@@ -40,8 +40,11 @@ static void apply_application_icon(GtkWindow* window) {
     return;
   }
 
+  // GTK can omit _NET_WM_ICON on X11 for the full 800x800 image.
   g_autoptr(GError) error = nullptr;
-  if (!gtk_window_set_icon_from_file(window, icon_path, &error)) {
+  g_autoptr(GdkPixbuf) icon =
+      gdk_pixbuf_new_from_file_at_scale(icon_path, 128, 128, TRUE, &error);
+  if (icon == nullptr) {
     g_warning("Unable to set KikoFlu application icon: %s",
               error == nullptr ? "unknown error" : error->message);
     return;
@@ -49,7 +52,8 @@ static void apply_application_icon(GtkWindow* window) {
 
   // Secondary windows are created by desktop_multi_window after the main
   // window. Set the GTK default as well so they use the same application icon.
-  gtk_window_set_default_icon_from_file(icon_path, nullptr);
+  gtk_window_set_icon(window, icon);
+  gtk_window_set_default_icon(icon);
 }
 
 // Called when first Flutter frame received.
