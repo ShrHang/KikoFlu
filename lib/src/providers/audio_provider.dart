@@ -337,7 +337,9 @@ class AudioPlayerController extends StateNotifier<AudioPlayerState> {
 
   /// seek 并立即持久化历史（用于用户显式拖动进度条）
   Future<void> seekAndPersist(Duration position) async {
+    final generation = _service.trackGeneration;
     await _service.seek(position);
+    if (_service.trackGeneration != generation) return;
     await PlaybackHistoryService.instance.onSeekCommitted(position);
   }
 
@@ -349,12 +351,12 @@ class AudioPlayerController extends StateNotifier<AudioPlayerState> {
     await _service.seekBackward(duration);
   }
 
-  Future<void> skipToNext() async {
-    await _service.skipToNext();
+  Future<void> skipToNext({bool playAfterSkip = true}) async {
+    await _service.skipToNext(playAfterSkip: playAfterSkip);
   }
 
-  Future<void> skipToPrevious() async {
-    await _service.skipToPrevious();
+  Future<void> skipToPrevious({bool playAfterSkip = true}) async {
+    await _service.skipToPrevious(playAfterSkip: playAfterSkip);
   }
 
   Future<void> skipToIndex(int index) async {
@@ -372,6 +374,10 @@ class AudioPlayerController extends StateNotifier<AudioPlayerState> {
   Future<void> cycleRepeatMode() async {
     const modes = PlaybackRepeatMode.values;
     final mode = modes[(state.repeatMode.index + 1) % modes.length];
+    await setRepeatMode(mode);
+  }
+
+  Future<void> setRepeatMode(PlaybackRepeatMode mode) async {
     await _service.setRepeatMode(mode);
     state = state.copyWith(repeatMode: mode);
   }

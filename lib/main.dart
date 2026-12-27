@@ -23,6 +23,7 @@ import 'src/widgets/desktop_floating_lyric.dart';
 import 'src/utils/theme.dart';
 import 'src/services/storage_service.dart';
 import 'src/services/linux_window_service.dart';
+import 'src/services/linux_mpris_service.dart';
 import 'src/services/subtitle_library_service.dart';
 import 'src/services/proxy_config.dart';
 import 'src/services/account_database.dart';
@@ -400,11 +401,18 @@ class _KikoeruAppState extends ConsumerState<KikoeruApp>
     // Initialize audio and video services
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _initPlaybackHistoryService();
-      ref.read(audioPlayerControllerProvider.notifier).initialize();
+      unawaited(_initializePlayer());
 
       // Silent update check on startup
       _checkForUpdates();
     });
+  }
+
+  Future<void> _initializePlayer() async {
+    await ref.read(audioPlayerControllerProvider.notifier).initialize();
+    if (Platform.isLinux && mounted && !LinuxWindowService.instance.closing) {
+      await ref.read(linuxMprisServiceProvider).start();
+    }
   }
 
   Future<void> _initializeMacOSAppearance() async {

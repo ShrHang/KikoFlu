@@ -633,7 +633,9 @@ class AudioPlayerService {
     bool maskTitle = true,
     String customTitle = '正在播放音频',
   }) async {
-    if (_audioHandler == null) return;
+    // Linux 由 MPRIS 发布本地封面。audio_service 的空实现仍会尝试
+    // 下载原图，并在失败时把鉴权地址写入日志。
+    if (Platform.isLinux || _audioHandler == null) return;
     final request = _loadGeneration;
 
     // 应用防社死设置
@@ -718,7 +720,7 @@ class AudioPlayerService {
         if (!current()) return;
         unawaited(play());
       } else if (nextIndex != null) {
-        await _switchToIndexAndPlay(nextIndex, automatic: true);
+        await _switchToIndex(nextIndex, automatic: true);
       } else {
         // A naturally completed non-looping queue must not reappear next launch.
         _sessionCompleted = true;
@@ -892,7 +894,13 @@ class AudioPlayerService {
 
   Future<void> stop() async {
     _pauseGeneration++;
-    await _player.stop();
+    if (Platform.isLinux) {
+      // just_audio.stop() 会销毁 media_kit 的原生回调。libmpv 后续仍可能
+      // 唤醒这个回调，导致进程中止。保留后端供下一次加载复用。
+      await _player.pause();
+    } else {
+      await _player.stop();
+    }
     _updatePlaybackState();
     await _hapticsService.stop();
     await persistPlaybackPosition();
@@ -926,20 +934,20 @@ class AudioPlayerService {
     await seek(newPosition < Duration.zero ? Duration.zero : newPosition);
   }
 
-  Future<void> skipToNext() async {
+  Future<void> skipToNext({bool playAfterSkip = true}) async {
     final nextIndex = _adjacentIndex(1);
     if (nextIndex != null) {
-      await _switchToIndexAndPlay(nextIndex);
+      await _switchToIndex(nextIndex, playAfterSkip: playAfterSkip);
     } else {
       // No next track available
       throw Exception('没有下一首可播放');
     }
   }
 
-  Future<void> skipToPrevious() async {
+  Future<void> skipToPrevious({bool playAfterSkip = true}) async {
     final previousIndex = _adjacentIndex(-1);
     if (previousIndex != null) {
-      await _switchToIndexAndPlay(previousIndex);
+      await _switchToIndex(previousIndex, playAfterSkip: playAfterSkip);
     } else {
       // No previous track available
       throw Exception('没有上一首可播放');
@@ -948,12 +956,13 @@ class AudioPlayerService {
 
   Future<bool> skipToIndex(int index) async {
     if (index < 0 || index >= _queue.length) return false;
-    return _switchToIndexAndPlay(index);
+    return _switchToIndex(index);
   }
 
-  Future<bool> _switchToIndexAndPlay(
+  Future<bool> _switchToIndex(
     int index, {
     bool automatic = false,
+    bool playAfterSkip = true,
   }) async {
     final request = ++_loadGeneration;
     final pauseGeneration = _pauseGeneration;
@@ -964,7 +973,7 @@ class AudioPlayerService {
       if (request != _loadGeneration || pauseGeneration != _pauseGeneration) {
         return false;
       }
-      await play();
+      if (playAfterSkip) await play();
       return request == _loadGeneration && pauseGeneration == _pauseGeneration;
     } catch (_) {
       if (request == _loadGeneration) {
@@ -998,7 +1007,7 @@ class AudioPlayerService {
         _currentIndex = _queue.length - 1;
       }
       _readyTrack = null;
-      await _switchToIndexAndPlay(_currentIndex);
+      await _switchToIndex(_currentIndex);
       return;
     }
 
@@ -1251,7 +1260,12 @@ class AudioPlayerService {
   Stream<List<AudioTrack>> get queueStream => _queueController.stream;
   Stream<AudioTrack?> get currentTrackStream => _currentTrackController.stream;
   Stream<bool> get trackLoadingStream => _trackLoadingController.stream;
+  Stream<Duration> get seekStream => _player.positionDiscontinuityStream
+      .where((event) => event.reason == PositionDiscontinuityReason.seek)
+      .map((event) => event.event.updatePosition);
 
+  bool get isSwitchingTrack => _isSwitchingTrack;
+  int get trackGeneration => _loadGeneration;
   Duration get position => _player.position;
   Duration? get duration => _player.duration;
   bool get playing => _player.playing;

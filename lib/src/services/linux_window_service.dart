@@ -16,6 +16,7 @@ class LinuxWindowService with WindowListener {
 
   bool _closing = false;
   bool get closing => _closing;
+  Future<void> Function()? onClosing;
 
   Future<void> initialize() async {
     windowManager.addListener(this);
@@ -49,6 +50,7 @@ class LinuxWindowService with WindowListener {
       PlaybackHistoryService.instance.onStopped(),
       AudioPlayerService.instance.pause(),
       FloatingLyricService.instance.hide(),
+      if (onClosing != null) onClosing!(),
     ]);
   }
 }
